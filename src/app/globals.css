@@ -1,0 +1,93 @@
+@import "tailwindcss";
+
+/* Design tokens (shadcn/ui naming) — light and dark. */
+@theme {
+  --font-sans: "Segoe UI", "Inter", system-ui, -apple-system, sans-serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-card: var(--card);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-destructive: var(--destructive);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --radius-lg: 0.625rem;
+  --radius-md: 0.5rem;
+}
+
+:root {
+  --background: #f6f7f9;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --muted: #eef1f5;
+  --muted-foreground: #5b6574;
+  --border: #dde2e9;
+  --input: #cfd6df;
+  --primary: #1d4ed8;
+  --primary-foreground: #ffffff;
+  --destructive: #c62828;
+  --ring: #2563eb;
+  --sidebar: #0f1b2d;
+  --sidebar-foreground: #d7dee8;
+  /* Charts: categorical slots 1–2 (validated on the light card), planned-bar
+     tint (blue step 150), baseline grey. */
+  --chart-1: #257de0;
+  --chart-2: #f47230;
+  --chart-1-tint: #b6d5f8;
+  --chart-baseline: #8a94a3;
+  --chart-grid: #e6e9ee;
+  /* Reference lines (today, targets): secondary ink, dashed. */
+  --chart-ref: #5b6574;
+  /* Document state in stacked bars, in this stack order: approved, in review,
+     overdue (green and red are never adjacent), then open in neutral grey.
+     Validated adjacent-pairs on the light card. */
+  --doc-approved: #008a17;
+  --doc-review: #257de0;
+  --doc-overdue: #ec4647;
+  --doc-open: #c9d0da;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0b1220;
+    --foreground: #e6ebf2;
+    --card: #111a2b;
+    --muted: #17223a;
+    --muted-foreground: #96a3b6;
+    --border: #233149;
+    --input: #2c3b56;
+    --primary: #3b82f6;
+    --primary-foreground: #ffffff;
+    --destructive: #ef5350;
+    --ring: #60a5fa;
+    --sidebar: #070d18;
+    --sidebar-foreground: #c9d3e1;
+    /* Dark steps of the same hues, validated on the dark card #111a2b. */
+    --chart-1: #338ced;
+    --chart-2: #e76624;
+    --chart-1-tint: #0f4a96;
+    --chart-baseline: #6b778a;
+    --chart-grid: #1f2b40;
+    --chart-ref: #96a3b6;
+    --doc-approved: #0aac23;
+    --doc-review: #338ced;
+    --doc-overdue: #eb6263;
+    --doc-open: #34445f;
+  }
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+}
+
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}

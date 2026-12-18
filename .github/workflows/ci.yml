@@ -1,0 +1,96 @@
+# Continuous integration: typecheck, lint, unit + integration tests against a
+# real PostgreSQL, production build, dependency audit and both Docker images.
+# Image push and deployment are in deploy.yml (manual, needs AWS credentials).
+#
+# If pdms/ becomes the repository root, drop `working-directory` and the
+# `pdms/` prefixes below.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: pdms
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: pdms_app
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: pdms
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U pdms_app -d pdms"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://pdms_app:ci-only-password@localhost:5432/pdms?schema=public&connection_limit=10
+      # Throwaway values for CI only; real ones live in AWS Secrets Manager.
+      AUTH_SECRET: ci-only-auth-secret-0123456789abcdefghijklmnop
+      APP_ENCRYPTION_KEY: Y2ktb25seS1lbmNyeXB0aW9uLWtleS0zMi1ieXRlcyE=
+      APP_URL: http://localhost:3000
+      SEED_ADMIN_EMAIL: admin@pdms.local
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: pdms/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npx prisma generate
+      - name: Migrations match the schema
+        env:
+          PGPASSWORD: ci-only-password
+        run: |
+          psql -h localhost -U pdms_app -d pdms -c "CREATE DATABASE pdms_shadow"
+          npx prisma migrate diff --from-migrations prisma/migrations --to-schema-datamodel prisma/schema.prisma \
+            --shadow-database-url "postgresql://pdms_app:ci-only-password@localhost:5432/pdms_shadow" --exit-code
+      - run: npx tsc --noEmit
+      - run: npx eslint . --quiet
+      - run: npm run test:unit
+      - run: npm run test:db
+      - run: npm run test:integration
+      - run: npx next build
+      - name: Dependency audit (production, high and above)
+        run: npm audit --omit=dev --audit-level=high || echo "::warning::npm audit reports high-severity advisories; see docs/SECURITY.md for the accepted ones"
+
+  images:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build web image
+        uses: docker/build-push-action@v6
+        with:
+          context: pdms
+          target: web
+          push: false
+          tags: pdms-web:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Build worker image
+        uses: docker/build-push-action@v6
+        with:
+          context: pdms
+          target: worker
+          push: false
+          tags: pdms-worker:ci
+          cache-from: type=gha

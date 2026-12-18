@@ -1,0 +1,87 @@
+# Manual release to AWS: build and push both images, run migrations as a
+# one-off ECS task, then roll the web and worker services.
+#
+# Needs (repository settings → Secrets and variables → Actions):
+#   vars.AWS_REGION, vars.AWS_DEPLOY_ROLE_ARN   IAM role trusted for GitHub OIDC
+#   vars.ECS_CLUSTER, vars.ENVIRONMENT          e.g. pdms-prod, prod
+#   vars.PRIVATE_SUBNETS, vars.APP_SECURITY_GROUP  comma-separated, from terraform output
+# The image tag must not exist yet (ECR tags are immutable).
+name: deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Image tag, e.g. 2027.01.0"
+        required: true
+
+permissions:
+  contents: read
+  id-token: write # OIDC: no long-lived AWS keys in GitHub
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment: production
+    env:
+      NAME: pdms-${{ vars.ENVIRONMENT }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build and push web
+        uses: docker/build-push-action@v6
+        with:
+          context: pdms
+          target: web
+          push: true
+          tags: ${{ steps.ecr.outputs.registry }}/${{ env.NAME }}-web:${{ env.TAG }}
+      - name: Build and push worker
+        uses: docker/build-push-action@v6
+        with:
+          context: pdms
+          target: worker
+          push: true
+          tags: ${{ steps.ecr.outputs.registry }}/${{ env.NAME }}-worker:${{ env.TAG }}
+
+      - name: Register task definitions with the new tag
+        id: taskdefs
+        run: |
+          for svc in web worker migrate; do
+            repo=$([ "$svc" = web ] && echo web || echo worker)
+            aws ecs describe-task-definition --task-definition "$NAME-$svc" --query taskDefinition > td.json
+            jq --arg img "${{ steps.ecr.outputs.registry }}/$NAME-$repo:$TAG" \
+              '.containerDefinitions[0].image = $img
+               | del(.taskDefinitionArn, .revision, .status, .requiresAttributes, .compatibilities, .registeredAt, .registeredBy)' td.json > td-new.json
+            arn=$(aws ecs register-task-definition --cli-input-json file://td-new.json --query taskDefinition.taskDefinitionArn --output text)
+            echo "$svc=$arn" >> "$GITHUB_OUTPUT"
+          done
+
+      - name: Run database migrations
+        run: |
+          task=$(aws ecs run-task --cluster "${{ vars.ECS_CLUSTER }}" --launch-type FARGATE \
+            --task-definition "${{ steps.taskdefs.outputs.migrate }}" \
+            --network-configuration "awsvpcConfiguration={subnets=[${{ vars.PRIVATE_SUBNETS }}],securityGroups=[${{ vars.APP_SECURITY_GROUP }}],assignPublicIp=DISABLED}" \
+            --query 'tasks[0].taskArn' --output text)
+          aws ecs wait tasks-stopped --cluster "${{ vars.ECS_CLUSTER }}" --tasks "$task"
+          code=$(aws ecs describe-tasks --cluster "${{ vars.ECS_CLUSTER }}" --tasks "$task" --query 'tasks[0].containers[0].exitCode' --output text)
+          echo "migrate exit code: $code"
+          test "$code" = "0"
+
+      - name: Roll out web and worker
+        run: |
+          aws ecs update-service --cluster "${{ vars.ECS_CLUSTER }}" --service web --task-definition "${{ steps.taskdefs.outputs.web }}" > /dev/null
+          aws ecs update-service --cluster "${{ vars.ECS_CLUSTER }}" --service worker --task-definition "${{ steps.taskdefs.outputs.worker }}" > /dev/null
+          aws ecs wait services-stable --cluster "${{ vars.ECS_CLUSTER }}" --services web worker

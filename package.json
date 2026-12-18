@@ -1,0 +1,70 @@
+{
+  "name": "pdms",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Project Document Mapping & Management System",
+  "scripts": {
+    "dev": "next dev",
+    "build": "prisma generate && next build",
+    "start": "next start",
+    "worker": "node --conditions=react-server --env-file-if-exists=.env --import tsx src/worker/index.ts",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "db:start": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/db-start.ps1",
+    "db:stop": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/db-start.ps1 -Stop",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "db:seed": "prisma db seed",
+    "db:studio": "prisma studio",
+    "db:sql": "prisma migrate diff --from-empty --to-schema-datamodel prisma/schema.prisma --script --output prisma/schema.sql",
+    "test": "npm run test:unit",
+    "test:unit": "node --conditions=react-server --import tsx --import ./tests/setup.ts --test \"tests/unit/**/*.test.ts\"",
+    "test:db": "node scripts/test-db.mjs",
+    "test:integration": "node --conditions=react-server --import tsx --import ./tests/setup.ts --test --test-concurrency=1 \"tests/integration/**/*.test.ts\"",
+    "test:all": "npm run test:db && npm run test:unit && npm run test:integration",
+    "test:coverage": "node --conditions=react-server --import tsx --import ./tests/setup.ts --test --test-concurrency=1 --experimental-test-coverage --test-coverage-include=\"src/server/**\" \"tests/**/*.test.ts\"",
+    "test:perf": "node --conditions=react-server --import tsx --import ./tests/setup.ts tests/perf/portfolio.perf.ts"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1192.0",
+    "@hookform/resolvers": "^5.2.1",
+    "@prisma/client": "^6.16.2",
+    "@radix-ui/react-label": "^2.1.7",
+    "@radix-ui/react-slot": "^1.2.3",
+    "@tanstack/react-query": "^5.87.4",
+    "bcryptjs": "^3.0.2",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "exceljs": "^4.4.0",
+    "jose": "^6.1.0",
+    "lucide-react": "^0.544.0",
+    "next": "^16.0.0",
+    "nodemailer": "^10.6.7",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-hook-form": "^7.62.0",
+    "recharts": "^3.2.1",
+    "server-only": "^0.0.1",
+    "tailwind-merge": "^3.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.1.13",
+    "@types/node": "^22.18.0",
+    "@types/react": "^19.1.13",
+    "@types/react-dom": "^19.1.9",
+    "eslint": "^9.35.0",
+    "eslint-config-next": "^16.0.0",
+    "prisma": "^6.16.2",
+    "tailwindcss": "^4.1.13",
+    "tsx": "^4.20.5",
+    "typescript": "^5.9.2"
+  },
+  "engines": {
+    "node": ">=20.9"
+  }
+}

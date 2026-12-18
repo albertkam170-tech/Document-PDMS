@@ -1,0 +1,19 @@
+# Copy to terraform.tfvars (never commit it: it can hold the SMTP password).
+region          = "ap-southeast-3"
+environment     = "prod"
+domain_name     = "pdms.example.co.id"
+certificate_arn = "arn:aws:acm:ap-southeast-3:123456789012:certificate/00000000-0000-0000-0000-000000000000"
+image_tag       = "2027.01.0"
+
+# Optional: SMTP from the environment (read-only in the UI). Leave host empty
+# to configure email in Administration instead.
+# smtp = {
+#   host     = "smtp.office365.com"
+#   port     = 587
+#   security = "STARTTLS"
+#   user     = "pdms@example.co.id"
+#   password = "..."
+#   from     = "PDMS <pdms@example.co.id>"
+# }
+
+# alarm_topic_arn = "arn:aws:sns:ap-southeast-3:123456789012:ops-alerts"
